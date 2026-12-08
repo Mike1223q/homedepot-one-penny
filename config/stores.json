@@ -1,9 +1,13 @@
 {
   "stores": [
-    { "id": "4645", "name": "Harrisonburg, VA", "zip": "22801" }
+    {
+      "id": "4645",
+      "name": "Harrisonburg, VA",
+      "zip": "22801"
+    }
   ],
   "sources": [
-    "https://www.homedepot.com/b/N-5yc1vZ1z11adf",
-    "https://www.homedepot.com/s/clearance?NCNI-5"
+    "https://www.homedepot.com/s/clearance",
+    "https://www.homedepot.com/b/N-5yc1vZ1z11adf"
   ]
 }

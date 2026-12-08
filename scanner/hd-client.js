@@ -71,7 +71,8 @@ async function captureSearchRequest(page, url) {
   };
   page.on('request', onReq);
   try {
-    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    const resp = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    page.lastStatus = resp?.status();
     for (let i = 0; i < 30 && !captured; i++) {
       await page.mouse.wheel(0, 800).catch(() => {});
       await sleep(1000);
@@ -105,12 +106,17 @@ export async function scanStore(store, sources, { debugDir } = {}) {
       viewport: { width: 1366, height: 900 },
     });
     const page = await context.newPage();
+    const home = await page.goto(ORIGIN, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch((e) => (log.push(`home failed: ${e.message}`), null));
+    log.push(`home page: HTTP ${home?.status()} title "${await page.title().catch(() => '?')}"`);
+    await sleep(3000);
     for (const [si, src] of sources.entries()) {
       const captured = await captureSearchRequest(page, src).catch((e) => (log.push(`goto failed ${src}: ${e.message}`), null));
       if (!captured) {
         complete = false;
         const title = await page.title().catch(() => '?');
-        log.push(`no searchModel request captured on ${src} (page title: "${title}")`);
+        const text = await page.evaluate(() => document.body?.innerText ?? '').catch(() => '');
+        log.push(`no searchModel request captured on ${src} (HTTP ${page.lastStatus}, title: "${title}", url now: ${page.url()})`);
+        log.push(`page text: ${text.replace(/\s+/g, ' ').slice(0, 400)}`);
         if (debugDir) {
           mkdirSync(debugDir, { recursive: true });
           writeFileSync(`${debugDir}/source${si}-page.html`, (await page.content().catch(() => '')).slice(0, 200000));
