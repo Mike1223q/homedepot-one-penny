@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f96302">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pennies">
+<title>Penny Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>Penny Tracker</h1>
+    <button id="alertsBtn" class="ghost" type="button">🔔 Alerts</button>
+  </div>
+  <div class="sub">
+    <select id="storeSel" aria-label="Store"></select>
+    <span id="status"></span>
+  </div>
+  <nav id="tabs" role="tablist">
+    <button role="tab" data-tab="watch" aria-selected="true">Penny watch <b id="cWatch"></b></button>
+    <button role="tab" data-tab="all">All clearance <b id="cAll"></b></button>
+    <button role="tab" data-tab="vanished">Vanished <b id="cVanished"></b></button>
+  </nav>
+  <div class="controls">
+    <input id="search" type="search" placeholder="Search items, aisle, dept…" autocomplete="off">
+    <select id="sort" aria-label="Sort">
+      <option value="hot">Most likely penny</option>
+      <option value="days">Longest at price</option>
+      <option value="off">Biggest % off</option>
+      <option value="price">Lowest price</option>
+      <option value="recent">Newest change</option>
+    </select>
+  </div>
+</header>
+<main id="list"></main>
+<dialog id="alertsDlg">
+  <form method="dialog">
+    <h2>Phone alerts</h2>
+    <div id="alertsBody"></div>
+    <button class="primary">Close</button>
+  </form>
+</dialog>
+<script src="config.js"></script>
+<script src="app.js" type="module"></script>
+</body>
+</html>
