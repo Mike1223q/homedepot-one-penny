@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["web/**"]
+    paths: ["web/**", "scanner/**", "config/**", ".github/workflows/**"]
 
 permissions:
   contents: write
@@ -23,6 +23,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - name: Decide whether to scan
+        run: |
+          if [ "${{ github.event_name }}" != "push" ] || [ "${{ contains(join(github.event.commits.*.modified, ' '), 'scanner/') || contains(join(github.event.commits.*.added, ' '), 'scanner/') || contains(join(github.event.commits.*.modified, ' '), 'config/') || contains(join(github.event.commits.*.added, ' '), 'config/') }}" = "true" ]; then
+            echo "SCAN=true" >> "$GITHUB_ENV"
+          fi
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -31,17 +36,17 @@ jobs:
       - run: npm ci
       - run: npm test
       - name: Install Chromium
-        if: github.event_name != 'push'
+        if: env.SCAN == 'true'
         run: npx playwright install --with-deps chromium
       - name: Scan stores
-        if: github.event_name != 'push'
+        if: env.SCAN == 'true'
         env:
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           PUSH_SUBSCRIPTIONS: ${{ secrets.PUSH_SUBSCRIPTIONS }}
         run: node scanner/run.js
       - name: Upload debug output
-        if: always() && github.event_name != 'push'
+        if: always() && env.SCAN == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: debug
@@ -49,7 +54,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 5
       - name: Commit data
-        if: github.event_name != 'push'
+        if: env.SCAN == 'true'
         run: |
           git config user.name "penny-bot"
           git config user.email "penny-bot@users.noreply.github.com"
