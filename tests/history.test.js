@@ -64,7 +64,7 @@ test('missing watch item with stock 0 does not vanish', () => {
 test('incomplete or empty scan never marks vanished', () => {
   const a = mergeScan({}, [s('a', 19.03)], t0, ok).items;
   assert.deepEqual(types(mergeScan(a, [], t1, ok)), []);
-  assert.deepEqual(types(mergeScan(a, [s('z', 5)], t1, { complete: false })), []);
+  assert.ok(!types(mergeScan(a, [s('z', 5)], t1, { complete: false })).some((t) => t.startsWith('vanished')));
 });
 
 test('vanished item reappearing emits back and clears flag', () => {

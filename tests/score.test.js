@@ -42,3 +42,15 @@ test('non-watch price has no flags; vanished flag carried', () => {
   assert.deepEqual(scoreItem(item(30.06, 40), now).flags, []);
   assert.deepEqual(scoreItem(item(19.03, 1, { vanished: true }), now).flags, ['watch', 'vanished']);
 });
+
+test('only exactly $0.01 is penny; 7.01 is not', () => {
+  assert.equal(priceStage(7.01), 'other');
+  assert.equal(priceStage(0.01), 'penny');
+});
+
+test('75%+ off is watch, 90%+ off is hot, regardless of ending', () => {
+  assert.deepEqual(scoreItem(item(7.49, 0, { origPrice: 29.97 }), now).flags, ['watch']); // 75%
+  assert.deepEqual(scoreItem(item(0.33, 0, { origPrice: 5.51 }), now).flags, ['watch', 'hot']); // 94%
+  assert.deepEqual(scoreItem(item(10.49, 0, { origPrice: 20 }), now).flags, []); // 48%
+  assert.deepEqual(scoreItem(item(5.49, 0, { origPrice: null }), now).flags, []);
+});

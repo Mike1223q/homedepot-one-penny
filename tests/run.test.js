@@ -34,3 +34,35 @@ test('failed scan keeps previous items', async () => {
   await runAll({ stores: [stores[0]], sources: [], dataDir: dir, now, scan: async () => { throw new Error('x'); }, notify: async () => {} });
   assert.equal(JSON.parse(readFileSync(join(dir, '1.json'))).items.x.price, 5);
 });
+
+import { needsFullScan } from '../scanner/run.js';
+
+test('needsFullScan: first run and every 14 days', () => {
+  assert.equal(needsFullScan({}, now), true);
+  assert.equal(needsFullScan({ lastFullScan: '2026-11-25T12:00:00Z' }, now), false); // 13 days
+  assert.equal(needsFullScan({ lastFullScan: '2026-11-24T12:00:00Z' }, now), true); // 14 days
+});
+
+test('runAll passes full flag, records lastFullScan, and a changes-only scan with 0 items is still ok', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'penny-'));
+  const seen = [];
+  const scan = async (store, opts) => { seen.push(opts.full); return { items: [], complete: opts.full, log: [] }; };
+  await runAll({ stores: [stores[0]], dataDir: dir, now, scan, notify: async () => {} });
+  let d = JSON.parse(readFileSync(join(dir, '1.json')));
+  assert.equal(d.lastFullScan, now.toISOString());
+  const later = new Date(now.getTime() + 86400000);
+  await runAll({ stores: [stores[0]], dataDir: dir, now: later, scan, notify: async () => {} });
+  d = JSON.parse(readFileSync(join(dir, '1.json')));
+  assert.deepEqual(seen, [true, false]);
+  assert.equal(d.scanOk, true);
+  assert.equal(d.lastFullScan, now.toISOString());
+  assert.equal(d.lastScan, later.toISOString());
+});
+
+test('forceFull overrides the schedule', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'penny-'));
+  writeFileSync(join(dir, '1.json'), JSON.stringify({ items: {}, lastFullScan: now.toISOString() }));
+  let full;
+  await runAll({ stores: [stores[0]], dataDir: dir, now, forceFull: true, scan: async (s, o) => { full = o.full; return { items: [], complete: true }; }, notify: async () => {} });
+  assert.equal(full, true);
+});

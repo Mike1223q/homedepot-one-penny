@@ -2,9 +2,14 @@ name: Scan store clearance
 
 on:
   schedule:
-    # ~every 4 hours, 6am-10pm US Eastern (times are UTC)
-    - cron: "7 11,15,19,23,3 * * *"
+    # every morning ~6:30am US Eastern (UTC). Full scan every 14 days, changes-only otherwise.
+    - cron: "37 11 * * *"
   workflow_dispatch:
+    inputs:
+      full_scan:
+        description: "Full scan (~$1 per store) instead of changes-only"
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: ["web/**", "scanner/**", "config/**", ".github/workflows/**"]
@@ -21,7 +26,7 @@ concurrency:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,23 +35,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
       - name: Scan stores
+        if: github.event_name != 'push'
         env:
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           PUSH_SUBSCRIPTIONS: ${{ secrets.PUSH_SUBSCRIPTIONS }}
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          FULL_SCAN: ${{ inputs.full_scan }}
         run: node scanner/run.js
-      - name: Upload debug output
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: debug
-          path: debug/
-          if-no-files-found: ignore
-          retention-days: 5
       - name: Commit data
+        if: github.event_name != 'push'
         run: |
           git config user.name "penny-bot"
           git config user.email "penny-bot@users.noreply.github.com"
