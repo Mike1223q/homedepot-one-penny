@@ -37,7 +37,7 @@ export function mergeScan(prev, scanned, now, { complete }) {
   // A failed/blocked scan must not look like everything disappeared.
   if (complete && scanned.length > 0) {
     for (const [id, item] of Object.entries(items)) {
-      if (seen.has(id) || item.vanished || !isWatch(item) || !(item.stock > 0)) continue;
+      if (seen.has(id) || item.vanished || !isWatch(item) || item.stock === 0) continue; // unknown stock (null) still counts
       item.vanished = true;
       Object.assign(item, scoreItem(item, now));
       events.push({ type: 'vanished', item });

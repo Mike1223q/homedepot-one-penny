@@ -81,3 +81,8 @@ test('mergeScan does not mutate prev', () => {
   mergeScan(a, [s('a', 19.03)], t1, ok);
   assert.equal(JSON.stringify(a), snap);
 });
+
+test('watch item with unknown stock (null) can still vanish', () => {
+  const a = mergeScan({}, [s('a', 19.03, { stock: null }), s('b', 9.99)], t0, ok).items;
+  assert.deepEqual(types(mergeScan(a, [s('b', 9.99)], t1, ok)), ['vanished:a']);
+});
