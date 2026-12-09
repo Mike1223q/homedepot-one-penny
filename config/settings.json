@@ -1,0 +1,8 @@
+{
+  "stores": [
+    { "id": "4645", "name": "Harrisonburg, VA", "zip": "22801" }
+  ],
+  "scan": { "minPercentOff": 0, "inStockOnly": false },
+  "show": { "minOrigPrice": 0 },
+  "checksPerDay": 1
+}
