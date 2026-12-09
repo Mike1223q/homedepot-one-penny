@@ -9,6 +9,7 @@ about. He also wants to add his other stores (up to 3) himself, without asking C
   - **Money savers** (change what Apify fetches, so they cut the bill): minimum % off, in-stock only.
   - **Filters** (free, change what he sees and gets alerted about): minimum **original/retail** price (e.g. $50).
 - Add and remove stores in Settings.
+- Choose how many checks run each day.
 - Rejected: approximating the price filter inside the paid scan (B), because it can silently miss items.
   Rejected: settings only through Claude (C).
 
@@ -20,7 +21,7 @@ about. He also wants to add his other stores (up to 3) himself, without asking C
 
 ## Design
 - **Settings file** `config/settings.json` replaces `config/stores.json`:
-  `{ "stores": [{ "id", "name", "zip" }], "scan": { "minPercentOff": 0, "inStockOnly": false }, "show": { "minOrigPrice": 0 } }`
+  `{ "stores": [{ "id", "name", "zip" }], "scan": { "minPercentOff": 0, "inStockOnly": false }, "show": { "minOrigPrice": 0 }, "checksPerDay": 1 }`
   Defaults match today's behaviour, so nothing changes until Mike changes something.
 - **Scanner** reads it every run:
   - passes `minPercentOff` and `inStockOnly` to Apify (`minPercentOff` → actor `minPercentOff`, `inStockOnly` → `inStockOnly`);
@@ -29,14 +30,20 @@ about. He also wants to add his other stores (up to 3) himself, without asking C
   - **no false "vanished"**: when filters are on, an item can be missing simply because it no longer passes them.
     Vanished is decided only for items that would pass the current scan filters.
   - A removed store stops being scanned. Its data file stays, but the app stops listing it.
+- **Checks per day** (1, 2, 3, 4 or 6), spread evenly from 6am to 10pm US Eastern (1 = 6am; 2 = 6am, 10pm;
+  3 = 6am, 2pm, 10pm; 4 = every ~5h20m; 6 = every ~3h12m). The workflow runs hourly (free on a public repo);
+  the scanner checks whether a slot has passed since the last check. If not, it exits in seconds with no
+  commit and no deploy. Each extra daily check costs about $0.30/month per store ($0.01 store fee x 30).
+  GitHub can start hourly jobs late, so a check may run up to about an hour after its slot.
 - **App: Settings screen** (⚙️ button in the header):
   - Stores: list with remove buttons; "Add store" form with store number, name and ZIP, plus a hint on where
     to find the number (homedepot.com store page link ends in the number).
   - Money savers: "Only items at least X% off" (0–90), "Only items in stock".
   - Filters: "Hide items that were under $X originally" (0 = show all).
+  - Checks per day: 1 / 2 / 3 / 4 / 6, with the times shown.
   - An estimated monthly cost, worked out from the latest data for each store and the current settings:
-    (items passing the scan filters × $0.005 + $0.01) × about 2 full scans a month, plus about 30 daily
-    changes-only checks at a few cents each. Labelled "estimate".
+    (items passing the scan filters × $0.005 + $0.01) × about 2 full scans a month, plus checks per day x 30 x $0.01 per store,
+    plus changed items at $0.005 each. Labelled "estimate".
   - Save button → writes `config/settings.json` through the GitHub API. Shows "Saved, applies from the next
     morning check" or a clear error.
   - The list also applies the original-price filter right away on the phone; a "show hidden" toggle reveals the rest.
