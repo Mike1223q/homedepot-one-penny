@@ -36,7 +36,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - name: Scan stores
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' || contains(github.event.head_commit.message, '[scan]')
         env:
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
@@ -45,7 +45,7 @@ jobs:
           FULL_SCAN: ${{ inputs.full_scan }}
         run: node scanner/run.js
       - name: Commit data
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' || contains(github.event.head_commit.message, '[scan]')
         run: |
           git config user.name "penny-bot"
           git config user.email "penny-bot@users.noreply.github.com"
