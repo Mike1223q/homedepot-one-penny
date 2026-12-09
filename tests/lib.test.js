@@ -80,3 +80,23 @@ test('dueSlot: first run is due; 3 a day picks the latest passed slot', () => {
   // 10pm EST = 03:00Z next day
   assert.deepEqual(dueSlot(3, '2026-12-09T19:10:00Z', D('2026-12-10T03:30:00Z')), D('2026-12-10T03:00:00Z'));
 });
+
+import { estimateMonthlyCost } from '../web/lib.js';
+
+const mkItems = (n, pct) => Array.from({ length: n }, (_, i) => ({ id: String(i), price: 100 - pct, origPrice: 100, stock: 1 }));
+const S = (o = {}) => normalizeSettings({ stores: [{ id: '1' }], ...o });
+
+test('estimateMonthlyCost: 196 items, defaults = $4.38', () => {
+  assert.equal(estimateMonthlyCost(S(), { 1: mkItems(196, 80) }), 4.38);
+});
+
+test('estimateMonthlyCost: % off filter lowers it; more checks raise it', () => {
+  const items = [...mkItems(51, 70), ...mkItems(145, 40)];
+  assert.equal(estimateMonthlyCost(S({ scan: { minPercentOff: 60 } }), { 1: items }), 1.43);
+  assert.equal(estimateMonthlyCost(S({ checksPerDay: 3 }), { 1: mkItems(196, 80) }), 4.98);
+});
+
+test('estimateMonthlyCost: a new store without data is estimated like 200 items', () => {
+  const two = normalizeSettings({ stores: [{ id: '1' }, { id: '2' }] });
+  assert.equal(estimateMonthlyCost(two, { 1: mkItems(196, 80) }), 8.95); // 4.38 + 4.57 (200 items)
+});

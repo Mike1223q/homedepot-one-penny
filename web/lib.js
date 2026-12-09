@@ -98,3 +98,20 @@ export function dueSlot(checksPerDay, lastScanISO, now) {
   if (lastScanISO && new Date(lastScanISO) >= passed) return null;
   return passed;
 }
+
+// ---- Apify cost estimate (Dec 2026 prices) ----
+export const PRICE = { store: 0.01, item: 0.005, fullScansPerMonth: 2, days: 30, turnoverDays: 14, newStoreItems: 200 };
+
+export function estimateMonthlyCost(settings, itemsByStore) {
+  const known = Object.values(itemsByStore ?? {}).flat();
+  const passRate = known.length ? known.filter((i) => passesScanFilters(i, settings.scan)).length / known.length : 1;
+  let total = 0;
+  for (const store of settings.stores) {
+    const items = itemsByStore?.[store.id];
+    const count = items ? items.filter((i) => passesScanFilters(i, settings.scan)).length : Math.round(PRICE.newStoreItems * passRate);
+    total += PRICE.fullScansPerMonth * (PRICE.store + PRICE.item * count);
+    total += settings.checksPerDay * PRICE.days * PRICE.store;
+    total += PRICE.days * PRICE.item * Math.ceil(count / PRICE.turnoverDays);
+  }
+  return Math.round(total * 100) / 100;
+}

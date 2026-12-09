@@ -17,7 +17,10 @@
 <header>
   <div class="top">
     <h1>Penny Tracker</h1>
-    <button id="alertsBtn" class="ghost" type="button">🔔 Alerts</button>
+    <div class="topbtns">
+      <button id="alertsBtn" class="ghost" type="button" aria-label="Alerts">🔔</button>
+      <button id="settingsBtn" class="ghost" type="button" aria-label="Settings">⚙️</button>
+    </div>
   </div>
   <div class="sub">
     <select id="storeSel" aria-label="Store"></select>
@@ -40,6 +43,66 @@
   </div>
 </header>
 <main id="list"></main>
+<div id="hiddenBar" hidden><button type="button" id="hiddenBtn" class="ghost"></button></div>
+<dialog id="settingsDlg">
+  <form id="settingsForm" method="dialog">
+    <div class="dlgHead"><h2>Settings</h2><button type="button" class="ghost" id="settingsClose" aria-label="Close">✕</button></div>
+
+    <section>
+      <h3>Stores</h3>
+      <ul id="storeList" class="storeList"></ul>
+      <details id="addStore">
+        <summary>+ Add a store</summary>
+        <label>Store number <input id="newId" inputmode="numeric" pattern="[0-9]{1,5}" placeholder="4645"></label>
+        <label>Name <input id="newName" placeholder="Harrisonburg, VA"></label>
+        <label>ZIP <input id="newZip" inputmode="numeric" placeholder="22801"></label>
+        <p class="hint">Find the number on homedepot.com → Store Finder → pick the store. Its page link ends in the number (…/22801/<b>4645</b>).</p>
+        <button type="button" class="ghost wide" id="addStoreBtn">Add store</button>
+      </details>
+    </section>
+
+    <section>
+      <h3>Save money <small>changes what's fetched</small></h3>
+      <label class="row">Only items at least <input id="minPct" type="number" min="0" max="90" step="5" class="num">% off</label>
+      <input id="minPctRange" type="range" min="0" max="90" step="5" aria-label="Minimum percent off">
+      <label class="row check"><input id="inStock" type="checkbox"> Only items in stock</label>
+    </section>
+
+    <section>
+      <h3>Filters <small>free</small></h3>
+      <label class="row">Hide items under $<input id="minOrig" type="number" min="0" step="5" class="num"> original price</label>
+      <p class="hint">Hidden items also don't send alerts. 0 = show everything.</p>
+    </section>
+
+    <section>
+      <h3>Checks per day</h3>
+      <select id="checks"></select>
+      <p class="hint" id="checksTimes"></p>
+    </section>
+
+    <section class="cost">
+      <div>Estimated cost <b id="costEst"></b> / month</div>
+      <p class="hint">Apify gives $5/month free. Changing "Save money" settings makes the next check a full one (about $1 per store).</p>
+    </section>
+
+    <section>
+      <h3>GitHub key <small>needed to save</small></h3>
+      <input id="ghToken" type="password" autocomplete="off" placeholder="github_pat_…">
+      <details class="hint"><summary>How to get one (2 min, once)</summary>
+        <ol>
+          <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → New fine-grained token</a></li>
+          <li>Name: <b>Penny app</b>. Expiration: <b>1 year</b> (or no expiration)</li>
+          <li>Repository access: <b>Only select repositories</b> → <b>homedepot-one-penny</b></li>
+          <li>Permissions → Repository → <b>Contents: Read and write</b></li>
+          <li>Generate, copy, paste here. It stays only on this phone.</li>
+        </ol>
+      </details>
+    </section>
+
+    <p id="saveMsg" role="status"></p>
+    <button type="button" class="primary" id="saveBtn">Save</button>
+  </form>
+</dialog>
 <dialog id="alertsDlg">
   <form method="dialog">
     <h2>Phone alerts</h2>
