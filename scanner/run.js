@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { mergeScan } from './history.js';
 import { buildSummary, sendPushes } from './notify.js';
 import { scanStoreApify } from './apify-client.js';
+import { normalizeSettings, passesScanFilters, passesShowFilter } from '../web/lib.js';
 
 const DAY = 86400000;
 export const FULL_SCAN_DAYS = 14;
@@ -14,7 +15,9 @@ export function needsFullScan(prev, now) {
   return !prev.lastFullScan || now - new Date(prev.lastFullScan) >= FULL_SCAN_DAYS * DAY;
 }
 
-export async function runAll({ stores, dataDir, now, scan, notify, forceFull = false }) {
+export async function runAll({ settings: rawSettings, stores: legacyStores, dataDir, now, scan, notify, forceFull = false }) {
+  const settings = normalizeSettings(rawSettings ?? { stores: legacyStores });
+  const stores = settings.stores;
   mkdirSync(dataDir, { recursive: true });
   const index = [];
   for (const store of stores) {
@@ -22,19 +25,24 @@ export async function runAll({ stores, dataDir, now, scan, notify, forceFull = f
     const prev = readJson(file, { items: {} });
     let out;
     try {
-      const full = forceFull || needsFullScan(prev, now);
-      const res = await scan(store, { full });
+      const filtersChanged = prev.scanFilters && JSON.stringify(prev.scanFilters) !== JSON.stringify(settings.scan);
+      const full = forceFull || filtersChanged || needsFullScan(prev, now);
+      const res = await scan(store, { full, scan: settings.scan });
       for (const line of res.log ?? []) console.log(`[${store.id}] ${line}`);
-      const { items, events } = mergeScan(prev.items ?? {}, res.items, now, { complete: res.complete });
+      const { items, events } = mergeScan(prev.items ?? {}, res.items, now, {
+        complete: res.complete,
+        canVanish: (item) => passesScanFilters(item, settings.scan),
+      });
       out = {
         store,
         lastScan: now.toISOString(),
         lastFullScan: full ? now.toISOString() : prev.lastFullScan,
+        scanFilters: settings.scan,
         scanOk: true,
         items,
       };
       console.log(`[${store.id}] ${full ? 'full' : 'changes-only'}: ${res.items.length} items, ${events.length} events`);
-      const summary = buildSummary(events, store.name);
+      const summary = buildSummary(events.filter((e) => passesShowFilter(e.item, settings.show)), store.name);
       if (summary) await notify(summary);
     } catch (e) {
       console.error(`[${store.id}] scan failed: ${e.stack ?? e}`);

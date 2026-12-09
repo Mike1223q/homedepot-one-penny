@@ -41,7 +41,7 @@ test('full scan sends all-items input and reports complete', async () => {
   assert.match(calls[0].url, new RegExp(`/acts/${ACTOR}/run-sync-get-dataset-items\\?`));
   assert.match(calls[0].url, /maxTotalChargeUsd=/);
   assert.equal(calls[0].auth, 'Bearer T');
-  assert.deepEqual(calls[0].body, { stores: ['4645'], maxResults: 1000, inStockOnly: false, onlyNew: false, sortBy: 'percent_off' });
+  assert.deepEqual(calls[0].body, { stores: ['4645'], maxResults: 1000, minPercentOff: 0, inStockOnly: false, onlyNew: false, sortBy: 'percent_off' });
   assert.equal(res.items.length, 3);
   assert.equal(res.complete, true);
 });
@@ -60,4 +60,11 @@ test('failed Apify run throws with the error message', async () => {
 
 test('missing token throws a clear error', async () => {
   await assert.rejects(scanStoreApify(store, { full: true, token: '' }), /APIFY_TOKEN/);
+});
+
+test('scan filters are passed to Apify', async () => {
+  const calls = [];
+  await scanStoreApify(store, { full: false, scan: { minPercentOff: 60, inStockOnly: true }, token: 'T', fetch: fakeFetch({ body: [] }, calls) });
+  assert.equal(calls[0].body.minPercentOff, 60);
+  assert.equal(calls[0].body.inStockOnly, true);
 });

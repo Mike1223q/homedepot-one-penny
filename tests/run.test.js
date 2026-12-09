@@ -66,3 +66,47 @@ test('forceFull overrides the schedule', async () => {
   await runAll({ stores: [stores[0]], dataDir: dir, now, forceFull: true, scan: async (s, o) => { full = o.full; return { items: [], complete: true }; }, notify: async () => {} });
   assert.equal(full, true);
 });
+
+test('alerts respect the original-price filter; settings stores and scan filters are used', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'penny-'));
+  const sent = [];
+  let gotScan;
+  const settings = { stores: [{ id: '9', name: 'S', zip: '1' }], scan: { minPercentOff: 50, inStockOnly: false }, show: { minOrigPrice: 50 }, checksPerDay: 1 };
+  const scan = async (store, opts) => {
+    gotScan = opts.scan;
+    return { items: [
+      { id: 'cheap', name: 'Cheap', price: 2, origPrice: 20, stock: 3 },
+      { id: 'big', name: 'Big', price: 8, origPrice: 80, stock: 3 },
+    ], complete: true };
+  };
+  await runAll({ settings, dataDir: dir, now, scan, notify: async (p) => sent.push(p) });
+  assert.deepEqual(gotScan, settings.scan);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].title, 'S: 1 penny alert');
+  assert.match(sent[0].body, /Big/);
+  assert.ok(JSON.parse(readFileSync(join(dir, '9.json'))).items.cheap, 'cheap item still stored');
+});
+
+test('full scan with filters does not mark filtered-out watch items vanished', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'penny-'));
+  writeFileSync(join(dir, '9.json'), JSON.stringify({ lastFullScan: '2026-11-01T00:00:00Z', items: {
+    w: { id: 'w', name: 'W', price: 2.0, origPrice: 10, stock: 4, flags: ['watch'], vanished: false, priceSince: '2026-11-01T00:00:00Z', history: [] },
+  } }));
+  const settings = { stores: [{ id: '9', name: 'S', zip: '1' }], scan: { minPercentOff: 85, inStockOnly: false }, show: { minOrigPrice: 0 }, checksPerDay: 1 };
+  const sent = [];
+  await runAll({ settings, dataDir: dir, now, scan: async () => ({ items: [{ id: 'x', name: 'X', price: 1, origPrice: 100, stock: 1 }], complete: true }), notify: async (p) => sent.push(p) });
+  const d = JSON.parse(readFileSync(join(dir, '9.json')));
+  assert.equal(d.items.w.vanished, false); // 80% off < 85% filter: missing because filtered
+});
+
+test('changing scan filters triggers a full scan and records the filters used', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'penny-'));
+  writeFileSync(join(dir, '9.json'), JSON.stringify({ lastFullScan: now.toISOString(), scanFilters: { minPercentOff: 0, inStockOnly: false }, items: {} }));
+  const fulls = [];
+  const scan = async (s, o) => { fulls.push(o.full); return { items: [], complete: o.full }; };
+  const base = { stores: [{ id: '9', name: 'S', zip: '1' }], show: { minOrigPrice: 0 }, checksPerDay: 1 };
+  await runAll({ settings: { ...base, scan: { minPercentOff: 0, inStockOnly: false } }, dataDir: dir, now, scan, notify: async () => {} });
+  await runAll({ settings: { ...base, scan: { minPercentOff: 60, inStockOnly: false } }, dataDir: dir, now, scan, notify: async () => {} });
+  assert.deepEqual(fulls, [false, true]);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, '9.json'))).scanFilters, { minPercentOff: 60, inStockOnly: false });
+});

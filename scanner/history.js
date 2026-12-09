@@ -4,7 +4,7 @@ const isWatch = (item) => item.flags.includes('watch');
 
 // Merge one scan of a store into its item history.
 // prev: { [id]: Item }, scanned: ScannedItem[], returns { items, events }.
-export function mergeScan(prev, scanned, now, { complete }) {
+export function mergeScan(prev, scanned, now, { complete, canVanish = () => true }) {
   const iso = now.toISOString();
   const items = structuredClone(prev);
   const events = [];
@@ -37,7 +37,7 @@ export function mergeScan(prev, scanned, now, { complete }) {
   // A failed/blocked scan must not look like everything disappeared.
   if (complete && scanned.length > 0) {
     for (const [id, item] of Object.entries(items)) {
-      if (seen.has(id) || item.vanished || !isWatch(item) || item.stock === 0) continue; // unknown stock (null) still counts
+      if (seen.has(id) || item.vanished || !isWatch(item) || item.stock === 0 || !canVanish(item)) continue; // unknown stock (null) still counts
       item.vanished = true;
       Object.assign(item, scoreItem(item, now));
       events.push({ type: 'vanished', item });

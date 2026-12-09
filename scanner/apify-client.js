@@ -27,9 +27,16 @@ export function parseApifyItems(rows) {
 }
 
 // Returns { items: ScannedItem[], complete: boolean, log: string[] }; throws if the run fails.
-export async function scanStoreApify(store, { full, token = process.env.APIFY_TOKEN, fetch = globalThis.fetch }) {
+export async function scanStoreApify(store, { full, scan = { minPercentOff: 0, inStockOnly: false }, token = process.env.APIFY_TOKEN, fetch = globalThis.fetch }) {
   if (!token) throw new Error('APIFY_TOKEN is not set (add it as a GitHub Actions secret)');
-  const input = { stores: [store.id], maxResults: 1000, inStockOnly: false, onlyNew: !full, sortBy: 'percent_off' };
+  const input = {
+    stores: [store.id],
+    maxResults: 1000,
+    minPercentOff: scan.minPercentOff,
+    inStockOnly: scan.inStockOnly,
+    onlyNew: !full,
+    sortBy: 'percent_off',
+  };
   const params = new URLSearchParams({ timeout: '280', maxTotalChargeUsd: String(full ? MAX_CHARGE.full : MAX_CHARGE.changes) });
   const res = await fetch(`${API}/acts/${ACTOR}/run-sync-get-dataset-items?${params}`, {
     method: 'POST',

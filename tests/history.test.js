@@ -86,3 +86,10 @@ test('watch item with unknown stock (null) can still vanish', () => {
   const a = mergeScan({}, [s('a', 19.03, { stock: null }), s('b', 9.99)], t0, ok).items;
   assert.deepEqual(types(mergeScan(a, [s('b', 9.99)], t1, ok)), ['vanished:a']);
 });
+
+test('canVanish=false keeps a missing watch item from vanishing (filtered out, not gone)', () => {
+  const a = mergeScan({}, [s('a', 19.03), s('b', 9.99)], t0, ok).items;
+  const r = mergeScan(a, [s('b', 9.99)], t1, { complete: true, canVanish: () => false });
+  assert.deepEqual(types(r), []);
+  assert.equal(r.items.a.vanished, false);
+});
