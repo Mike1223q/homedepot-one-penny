@@ -11,7 +11,8 @@ that usually come right before $0.01.
 Home Depot never shows $0.01 online. **Always confirm by scanning the item at self-checkout in the store.**
 
 ## How it works
-A GitHub Actions job (`.github/workflows/scan.yml`) runs every morning (~6:30am Eastern):
+A GitHub Actions job (`.github/workflows/scan.yml`) wakes every hour and checks the stores when a slot from
+**Settings → Checks per day** is due (slots are spread from 6am to 10pm Eastern):
 1. `scanner/apify-client.js` gets the store's in-store clearance list from the Apify actor
    `scrapebench/home-depot-clearance-finder-brickseek-alternative` (Home Depot blocks GitHub's servers directly).
    - Every 14 days: a **full** scan (all ~200 items, about $1 per store).
@@ -29,12 +30,15 @@ A GitHub Actions job (`.github/workflows/scan.yml`) runs every morning (~6:30am 
 4. Send that code to Claude, or add it to the repo secret `PUSH_SUBSCRIPTIONS`
    (a JSON array: `[ {code from phone 1}, {code from phone 2} ]`).
 
-## Adding stores
-Each extra store adds about $3–4/month. Add entries to `config/stores.json`:
-```json
-{ "id": "4645", "name": "Harrisonburg, VA", "zip": "22801" }
-```
-Store numbers are on each store's page at homedepot.com (`/l/.../<number>`).
+## Settings (⚙️ in the app)
+Saved to `config/settings.json` in this repo; the next check uses them.
+- **Stores**: add or remove (store number from the store's homedepot.com page link). A new store gets a full check first (~$1).
+- **Save money** (changes what Apify returns, so it cuts cost): minimum % off, in-stock only.
+  Changing these makes the next check a full one.
+- **Filters** (free): hide items whose original price is under $X. Hidden items don't send alerts either.
+- **Checks per day**: 1, 2, 3, 4 or 6 (each extra daily check ≈ $0.30/month per store).
+- The screen shows an estimated monthly cost.
+- Saving needs a one-time GitHub fine-grained token (only this repo, Contents: Read and write), kept only on the phone.
 
 ## Secrets (Settings → Secrets and variables → Actions)
 - `APIFY_TOKEN`: Apify → Settings → API & Integrations → Personal API token.
