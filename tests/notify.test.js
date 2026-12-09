@@ -36,3 +36,10 @@ test('sendPushes counts failures (expired 410) without throwing', async () => {
   assert.deepEqual(r, { sent: 1, failed: 1 });
   assert.deepEqual(calls, ['ok', 'gone']);
 });
+
+import { VAPID_SUBJECT } from '../scanner/notify.js';
+
+test('VAPID subject is a real https URL (Apple rejects placeholder mailto domains)', () => {
+  assert.match(VAPID_SUBJECT, /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}\//);
+  assert.doesNotMatch(VAPID_SUBJECT, /example|invalid|localhost/);
+});

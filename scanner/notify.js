@@ -9,12 +9,15 @@ export function buildSummary(events, storeName) {
   return { title: `${storeName}: ${n} penny alert${n === 1 ? '' : 's'}`, body: lines.join('\n'), url: './' };
 }
 
+// Apple's push service rejects placeholder contacts (BadJwtToken), so use the app's real URL.
+export const VAPID_SUBJECT = 'https://mike1223q.github.io/homedepot-one-penny/';
+
 let defaultSender;
 async function webPushSender(sub, payload) {
   if (!defaultSender) {
     const { default: webpush } = await import('web-push');
     webpush.setVapidDetails(
-      'mailto:penny-tracker@example.invalid',
+      VAPID_SUBJECT,
       process.env.VAPID_PUBLIC_KEY,
       process.env.VAPID_PRIVATE_KEY,
     );
