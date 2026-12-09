@@ -110,3 +110,21 @@ test('changing scan filters triggers a full scan and records the filters used', 
   assert.deepEqual(fulls, [false, true]);
   assert.deepEqual(JSON.parse(readFileSync(join(dir, '9.json'))).scanFilters, { minPercentOff: 60, inStockOnly: false });
 });
+
+test('respectSchedule: skips a store whose slot already ran, scans when due, reports count', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'penny-'));
+  const settings = { stores: [{ id: '9', name: 'S', zip: '1' }], checksPerDay: 1 };
+  writeFileSync(join(dir, '9.json'), JSON.stringify({ lastScan: '2026-12-08T11:05:00Z', lastFullScan: '2026-12-08T11:05:00Z', items: { k: { id: 'k', price: 5 } } }));
+  let calls = 0;
+  const scan = async () => { calls++; return { items: [], complete: false }; };
+  // 15:00Z Dec 8 = 10am EST, today's 6am slot already done
+  let r = await runAll({ settings, dataDir: dir, now: new Date('2026-12-08T15:00:00Z'), scan, notify: async () => {}, respectSchedule: true });
+  assert.equal(calls, 0);
+  assert.equal(r.scanned, 0);
+  assert.equal(JSON.parse(readFileSync(join(dir, '9.json'))).items.k.price, 5);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'index.json'))).stores.map((s) => s.id), ['9']);
+  // next morning 11:20Z = 6:20am EST
+  r = await runAll({ settings, dataDir: dir, now: new Date('2026-12-09T11:20:00Z'), scan, notify: async () => {}, respectSchedule: true });
+  assert.equal(calls, 1);
+  assert.equal(r.scanned, 1);
+});

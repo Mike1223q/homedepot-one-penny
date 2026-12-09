@@ -2,8 +2,8 @@ name: Scan store clearance
 
 on:
   schedule:
-    # every morning ~6:30am US Eastern (UTC). Full scan every 14 days, changes-only otherwise.
-    - cron: "37 11 * * *"
+    # Wakes hourly; the scanner only checks when a slot from config/settings.json (checksPerDay) is due.
+    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       full_scan:
@@ -27,6 +27,8 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      deploy: ${{ github.event_name != 'schedule' || steps.scan.outputs.scanned == 'true' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,6 +38,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - name: Scan stores
+        id: scan
         if: github.event_name != 'push' || contains(github.event.head_commit.message, '[scan]')
         env:
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
@@ -45,7 +48,7 @@ jobs:
           FULL_SCAN: ${{ inputs.full_scan }}
         run: node scanner/run.js
       - name: Commit data
-        if: github.event_name != 'push' || contains(github.event.head_commit.message, '[scan]')
+        if: steps.scan.outputs.scanned == 'true'
         run: |
           git config user.name "penny-bot"
           git config user.email "penny-bot@users.noreply.github.com"
@@ -54,12 +57,15 @@ jobs:
           git pull --rebase origin main
           git push
       - run: ./scripts/build-site.sh
+        if: github.event_name != 'schedule' || steps.scan.outputs.scanned == 'true'
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'schedule' || steps.scan.outputs.scanned == 'true'
         with:
           path: _site
 
   deploy:
     needs: scan
+    if: needs.scan.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

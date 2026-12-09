@@ -47,3 +47,54 @@ export function passesScanFilters(item, scan) {
 export function passesShowFilter(item, show) {
   return item.origPrice == null || item.origPrice >= show.minOrigPrice;
 }
+
+// ---- Checks per day: slots between 6:00 and 22:00 US Eastern ----
+const TZ = 'America/New_York';
+const FIRST = 6 * 60;
+const LAST = 22 * 60;
+
+export function slotTimes(n) {
+  if (n <= 1) return [FIRST];
+  const step = (LAST - FIRST) / (n - 1);
+  return Array.from({ length: n }, (_, i) => Math.round(FIRST + i * step));
+}
+
+export function formatSlot(minutes) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+const fmt = new Intl.DateTimeFormat('en-US', {
+  timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+});
+function easternParts(date) {
+  const p = Object.fromEntries(fmt.formatToParts(date).map((x) => [x.type, Number(x.value)]));
+  return p;
+}
+// UTC instant for a given Eastern calendar date + minutes after midnight.
+function easternToUtc(y, mo, d, minutes) {
+  let guess = Date.UTC(y, mo - 1, d, 0, minutes) + 5 * 3600000;
+  for (let i = 0; i < 2; i++) {
+    const p = easternParts(new Date(guess));
+    const shown = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+    guess += Date.UTC(y, mo - 1, d, 0, minutes) - shown;
+  }
+  return new Date(guess);
+}
+
+// The latest slot at or before `now` that has not been checked yet, or null.
+export function dueSlot(checksPerDay, lastScanISO, now) {
+  const today = easternParts(now);
+  const candidates = [];
+  for (const back of [1, 0]) {
+    const base = new Date(Date.UTC(today.year, today.month - 1, today.day - back));
+    for (const m of slotTimes(checksPerDay)) {
+      candidates.push(easternToUtc(base.getUTCFullYear(), base.getUTCMonth() + 1, base.getUTCDate(), m));
+    }
+  }
+  const passed = candidates.filter((t) => t <= now).sort((a, b) => b - a)[0];
+  if (!passed) return null;
+  if (lastScanISO && new Date(lastScanISO) >= passed) return null;
+  return passed;
+}
